@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Satisfactory — Live Map</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --or:#F4A000;--or2:rgba(244,160,0,.2);
+  --tl:#00E5D4;--tl2:rgba(0,229,212,.15);
+  --rd:#FF4545;--gn:#3DFF8F;
+  --bg:#060A0F;--bg2:#0C1218;
+  --panel:rgba(8,14,22,.93);
+  --bd:rgba(244,160,0,.2);--bdb:rgba(244,160,0,.5);
+  --tx:#B8CCE0;--txb:#E8F4FF;--dim:#4A6070;
+}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--tx);font-family:'IBM Plex Mono',monospace;overflow:hidden}
+
+/* CONFIG */
+#cfg{position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:rgba(6,10,15,.97);backdrop-filter:blur(16px)}
+#cfg-box{width:480px;max-width:95vw;background:var(--bg2);border:1px solid var(--bdb);padding:36px 32px;position:relative}
+#cfg-box::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--or),var(--tl))}
+.cfg-logo{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:4px;color:var(--or);margin-bottom:4px}
+.cfg-title{font-family:'Orbitron',sans-serif;font-size:24px;font-weight:900;color:var(--txb);margin-bottom:4px}
+.cfg-title span{color:var(--tl)}
+.cfg-sub{font-size:11px;color:var(--dim);margin-bottom:26px;line-height:1.7}
+.cfg-sub code{color:var(--tl);background:rgba(0,229,212,.08);padding:1px 5px}
+.cfg-field{margin-bottom:14px}
+.cfg-field label{display:block;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin-bottom:5px}
+.cfg-field input{width:100%;background:rgba(0,0,0,.5);border:1px solid var(--bd);color:var(--txb);padding:10px 13px;font-size:12px;font-family:'IBM Plex Mono',monospace;outline:none;transition:border .2s}
+.cfg-field input:focus{border-color:var(--or)}
+.cfg-field input::placeholder{color:var(--dim)}
+.cfg-hint{font-size:10px;color:var(--dim);margin-top:4px;line-height:1.5}
+#cfg-btn{width:100%;margin-top:10px;padding:13px;background:var(--or);color:#000;font-family:'Orbitron',sans-serif;font-size:11px;font-weight:700;letter-spacing:3px;border:none;cursor:pointer;transition:opacity .2s}
+#cfg-btn:hover{opacity:.85}
+#cfg-err{font-size:11px;color:var(--rd);margin-top:8px;text-align:center;display:none}
+
+/* APP */
+#app{display:grid;grid-template-columns:270px 1fr;grid-template-rows:50px 1fr;height:100vh;opacity:0;transition:opacity .5s}
+#app.on{opacity:1}
+
+/* HEADER */
+#hdr{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0 16px;background:rgba(6,10,15,.92);border-bottom:1px solid var(--bd);backdrop-filter:blur(10px)}
+.hlogo{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:900;letter-spacing:3px;color:var(--or);white-space:nowrap}
+.hlogo em{color:var(--tl);font-style:normal}
+.hsep{width:1px;height:18px;background:var(--bd);flex-shrink:0}
+#hsrv{font-size:11px;color:var(--dim);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#htime{font-size:10px;color:var(--dim);white-space:nowrap}
+.hdot{width:7px;height:7px;border-radius:50%;background:var(--rd);box-shadow:0 0 7px var(--rd);flex-shrink:0;transition:all .4s}
+.hdot.on{background:var(--gn);box-shadow:0 0 7px var(--gn);animation:hp 2s infinite}
+@keyframes hp{0%,100%{opacity:1}50%{opacity:.3}}
+#hcfg{font-size:10px;color:var(--dim);background:transparent;border:1px solid var(--bd);padding:4px 9px;cursor:pointer;transition:all .2s;font-family:'IBM Plex Mono',monospace}
+#hcfg:hover{color:var(--or);border-color:var(--or)}
+
+/* SIDEBAR */
+#sb{background:var(--panel);border-right:1px solid var(--bd);overflow-y:auto;display:flex;flex-direction:column}
+#sb::-webkit-scrollbar{width:3px}
+#sb::-webkit-scrollbar-thumb{background:var(--bd)}
+.sb-sec{border-bottom:1px solid var(--bd)}
+.sb-hd{padding:8px 13px 6px;font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:6px}
+.sb-hd .cnt{margin-left:auto;background:rgba(244,160,0,.1);color:var(--or);padding:1px 7px;font-size:9px}
+.vc{padding:9px 13px;border-bottom:1px solid rgba(244,160,0,.06);cursor:pointer;transition:background .15s}
+.vc:hover{background:rgba(244,160,0,.05)}
+.vc.sel{background:rgba(244,160,0,.1);border-left:2px solid var(--or);padding-left:11px}
+.vc-top{display:flex;align-items:center;gap:6px;font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;color:var(--txb)}
+.vc-nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bdg{font-size:8px;letter-spacing:1px;padding:2px 5px;flex-shrink:0}
+.bdg.moving{color:var(--gn);background:rgba(61,255,143,.1)}
+.bdg.docked{color:var(--or);background:rgba(244,160,0,.1)}
+.bdg.idle{color:var(--dim);background:rgba(74,96,112,.12)}
+.vc-meta{margin-top:4px;font-size:10px;color:var(--dim);display:flex;flex-wrap:wrap;gap:3px 10px}
+.vc-meta b{color:var(--tx)}
+.empty{padding:14px 13px;font-size:11px;color:var(--dim);text-align:center}
+#sb-stats{margin-top:auto;padding:10px 13px;border-top:1px solid var(--bd);display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.sti{background:rgba(0,0,0,.3);padding:7px 9px;border:1px solid var(--bd)}
+.sti-v{font-family:'Orbitron',sans-serif;font-size:17px;font-weight:900;color:var(--or)}
+.sti-l{font-size:9px;letter-spacing:1px;color:var(--dim);text-transform:uppercase}
+
+/* MAP */
+#map{position:relative;overflow:hidden;background:#030508}
+#map::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px)}
+#mimg{position:absolute;width:100%;height:100%;object-fit:contain;object-position:center;opacity:.8;user-select:none;pointer-events:none}
+#mgrid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(0,229,212,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,212,.025) 1px,transparent 1px);background-size:5% 5%}
+#mlayer{position:absolute;inset:0}
+
+/* MARKERS */
+.mk{position:absolute;transform:translate(-50%,-50%);cursor:pointer;z-index:10}
+.mk:hover{z-index:20}
+.mk-c{position:relative;display:flex;align-items:center;justify-content:center}
+.mk.train .mk-c{width:16px;height:11px;background:var(--or);clip-path:polygon(0 25%,12% 0,88% 0,100% 25%,100% 75%,88% 100%,12% 100%,0 75%);box-shadow:0 0 10px var(--or)}
+.mk.train.moving .mk-c{animation:tg 1.1s ease-in-out infinite}
+@keyframes tg{0%,100%{box-shadow:0 0 6px var(--or)}50%{box-shadow:0 0 22px var(--or),0 0 40px var(--or2)}}
+.mk.train.docked .mk-c{background:rgba(244,160,0,.45);box-shadow:0 0 5px var(--or)}
+.mk.train.moving::before{content:'';position:absolute;top:50%;left:50%;width:26px;height:26px;border-radius:50%;transform:translate(-50%,-50%);border:1px solid rgba(244,160,0,.6);animation:rng 1.8s ease-out infinite;pointer-events:none}
+@keyframes rng{0%{transform:translate(-50%,-50%) scale(.4);opacity:.8}100%{transform:translate(-50%,-50%) scale(2.2);opacity:0}}
+.mk.veh .mk-c{width:9px;height:9px;border-radius:50%;background:var(--tl);box-shadow:0 0 7px var(--tl)}
+.mk.veh.moving .mk-c{animation:vg 1.4s ease-in-out infinite}
+@keyframes vg{0%,100%{box-shadow:0 0 5px var(--tl)}50%{box-shadow:0 0 15px var(--tl),0 0 28px var(--tl2)}}
+.mk-tip{position:absolute;top:22px;left:50%;transform:translateX(-50%);background:rgba(6,10,15,.96);border:1px solid var(--bdb);padding:8px 11px;min-width:165px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:30}
+.mk:hover .mk-tip{opacity:1}
+.tip-nm{font-family:'Orbitron',sans-serif;font-size:9px;font-weight:700;color:var(--or);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tip-r{display:flex;justify-content:space-between;gap:12px;font-size:9px;line-height:1.8}
+.tip-r .l{color:var(--dim)}
+.tip-r .v{color:var(--txb);font-weight:600}
+.tip-r .v.g{color:var(--gn)}
+.tip-r .v.o{color:var(--or)}
+
+/* LEGEND */
+#leg{position:absolute;bottom:14px;right:14px;z-index:15;background:var(--panel);border:1px solid var(--bd);padding:9px 13px;backdrop-filter:blur(8px)}
+.lt{font-size:8px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-bottom:7px}
+.lr{display:flex;align-items:center;gap:7px;font-size:10px;margin-bottom:4px}
+.ld{width:10px;height:7px;flex-shrink:0}
+.ld.tm{background:var(--or);clip-path:polygon(0 25%,12% 0,88% 0,100% 25%,100% 75%,88% 100%,12% 100%,0 75%)}
+.ld.td{background:rgba(244,160,0,.4);clip-path:polygon(0 25%,12% 0,88% 0,100% 25%,100% 75%,88% 100%,12% 100%,0 75%)}
+.ld.vm{width:8px;height:8px;border-radius:50%;background:var(--tl)}
+.ld.vi{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+
+/* DEMO BAR */
+#dbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(255,69,69,.1);border:1px solid var(--rd);color:var(--rd);padding:5px 14px;font-size:10px;letter-spacing:1px;z-index:20;display:none;white-space:nowrap}
+#dbar.on{display:block}
+
+/* LOADING */
+#load{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);gap:12px}
+#load.off{display:none}
+.sp{width:34px;height:34px;border:2px solid var(--bd);border-top-color:var(--or);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#load p{font-size:10px;letter-spacing:3px;color:var(--dim)}
+</style>
+</head>
+<body>
+
+<!-- CONFIG OVERLAY -->
+<div id="cfg">
+  <div id="cfg-box">
+    <div class="cfg-logo">Satisfactory</div>
+    <div class="cfg-title">Live <span>Map</span></div>
+    <div class="cfg-sub">
+      Entre l'URL de ton Cloudflare Worker et ton token serveur.<br>
+      Le token se trouve dans le fichier <code>ServerSettings.sav</code> (champ <code>ServerSecret</code>).
+    </div>
+    <div class="cfg-field">
+      <label>URL Cloudflare Worker</label>
+      <input id="ci-url" type="text" placeholder="https://sf-proxy.TON-PSEUDO.workers.dev" spellcheck="false"/>
+      <div class="cfg-hint">L'URL que Cloudflare t'a donnée après le déploiement du worker.</div>
+    </div>
+    <div class="cfg-field">
+      <label>Token API (ServerSecret)</label>
+      <input id="ci-tok" type="password" placeholder="Colle ton ServerSecret ici…" spellcheck="false"/>
+    </div>
+    <button id="cfg-btn">CONNEXION →</button>
+    <div id="cfg-err"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header id="hdr">
+    <div class="hlogo">SATISFACTORY <em>LIVE</em></div>
+    <div class="hsep"></div>
+    <div id="hsrv">—</div>
+    <div id="htime">—</div>
+    <div class="hdot" id="hdot"></div>
+    <button id="hcfg">⚙ CONFIG</button>
+  </header>
+
+  <aside id="sb">
+    <div class="sb-sec">
+      <div class="sb-hd">🚂 Trains <span class="cnt" id="cnt-t">0</span></div>
+      <div id="tlist"><div class="empty">Chargement…</div></div>
+    </div>
+    <div class="sb-sec">
+      <div class="sb-hd">🚗 Véhicules <span class="cnt" id="cnt-v">0</span></div>
+      <div id="vlist"><div class="empty">Chargement…</div></div>
+    </div>
+    <div id="sb-stats">
+      <div class="sti"><div class="sti-v" id="st-mv">0</div><div class="sti-l">En mouvement</div></div>
+      <div class="sti"><div class="sti-v" id="st-pl">0</div><div class="sti-l">Joueurs</div></div>
+      <div class="sti"><div class="sti-v" id="st-tr">—</div><div class="sti-l">Tech Tier</div></div>
+      <div class="sti"><div class="sti-v" id="st-to">0</div><div class="sti-l">Total véhicules</div></div>
+    </div>
+  </aside>
+
+  <main id="map">
+    <img id="mimg" src="https://satisfactory.wiki.gg/images/thumb/c/c2/Map_of_MASSAGE-2%28A%29r.jpg/1200px-Map_of_MASSAGE-2%28A%29r.jpg" alt="Map" crossorigin="anonymous"/>
+    <div id="mgrid"></div>
+    <div id="mlayer"></div>
+    <div id="dbar">⚠ DONNÉES DE DÉMO — Worker non connecté</div>
+    <div id="leg">
+      <div class="lt">Légende</div>
+      <div class="lr"><div class="ld tm"></div>Train en marche</div>
+      <div class="lr"><div class="ld td"></div>Train en gare</div>
+      <div class="lr"><div class="ld vm"></div>Véhicule actif</div>
+      <div class="lr"><div class="ld vi"></div>Véhicule arrêté</div>
+    </div>
+    <div id="load"><div class="sp"></div><p>CONNEXION…</p></div>
+  </main>
+</div>
+
+<script>
+// ══ CONFIG ══════════════════════════════════
+const LS = {
+  save(u,t){try{localStorage.setItem('sfm',JSON.stringify({u,t}))}catch(e){}},
+  load(){try{return JSON.parse(localStorage.getItem('sfm')||'null')}catch(e){return null}}
+};
+
+// ══ COORDONNÉES MONDE → MAP % ════════════════
+const MX0=-324698,MX1=425700,MY0=-375000,MY1=375000;
+function w2m(x,y){
+  return{
+    px:Math.max(0,Math.min(100,(x-MX0)/(MX1-MX0)*100)),
+    py:Math.max(0,Math.min(100,(y-MY0)/(MY1-MY0)*100))
+  };
+}
+
+// ══ APPEL API VIA CLOUDFLARE WORKER ══════════
+let WORKER_URL='', TOKEN='';
+async function sfApi(fn,data={}){
+  const r = await fetch(WORKER_URL,{
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-SF-Token':TOKEN},
+    body:JSON.stringify({function:fn,data})
+  });
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+
+// ══ DONNÉES DÉMO ══════════════════════════════
+function demo(){
+  return{
+    trains:[
+      {id:'t1',name:'Train Fer-Nord',status:'moving',speed:87,x:-180000,y:-120000,cars:4,nextStation:'Station Alpha'},
+      {id:'t2',name:'Charbon Express',status:'docked',speed:0,x:50000,y:80000,cars:6,currentStation:'Station Bêta'},
+      {id:'t3',name:'Acier Rapide',status:'moving',speed:112,x:200000,y:-200000,cars:3,nextStation:'Hub Central'},
+    ],
+    vehicles:[
+      {id:'v1',name:'Camion A',type:'truck',status:'moving',speed:42,x:-50000,y:30000},
+      {id:'v2',name:'Explorer-1',type:'explorer',status:'idle',speed:0,x:150000,y:100000},
+    ],
+    serverInfo:{name:'MODE DÉMO',numPlayers:0,techTier:'?'},
+    isDemo:true
+  };
+}
+
+// ══ FETCH DONNÉES RÉELLES ════════════════════
+async function fetchData(){
+  try{
+    const r = await sfApi('QueryServerState');
+    const s = r?.data?.serverGameState||{};
+    return{
+      trains:[],vehicles:[],
+      serverInfo:{
+        name:s.serverName||'Serveur Satisfactory',
+        numPlayers:s.numConnectedPlayers||0,
+        techTier:s.techTier||'?'
+      },
+      isDemo:false,ok:true
+    };
+  }catch(e){
+    console.warn('[SF]',e.message);
+    return{...demo(),ok:false};
+  }
+}
+
+// ══ ÉTAT & MARQUEURS ═════════════════════════
+let markers={}, selected=null;
+
+function px2map(pct){
+  const w=document.getElementById('map'),i=document.getElementById('mimg');
+  const cW=w.offsetWidth,cH=w.offsetHeight;
+  const iW=i.naturalWidth||1200,iH=i.naturalHeight||1200;
+  const sc=Math.min(cW/iW,cH/iH);
+  const dW=iW*sc,dH=iH*sc;
+  return{x:(cW-dW)/2+(pct.px/100)*dW, y:(cH-dH)/2+(pct.py/100)*dH};
+}
+
+const SL={moving:'En marche',docked:'En gare',idle:'Arrêté'};
+const SC={moving:'moving',docked:'docked',idle:'idle'};
+const VI={truck:'🚛',explorer:'🚙',tractor:'🚜',drone:'🚁'};
+
+function upsert(item,type){
+  const layer=document.getElementById('mlayer');
+  const pct=w2m(item.x,item.y);
+  const {x,y}=px2map(pct);
+  const sc=SC[item.status]||'idle';
+  let el=markers[item.id];
+  if(!el){
+    el=document.createElement('div');
+    el.dataset.id=item.id;
+    layer.appendChild(el);
+    markers[item.id]=el;
+    el.addEventListener('click',()=>sel(item.id));
+  }
+  el.className=`mk ${type} ${sc}${selected===item.id?' sel':''}`;
+  el.style.cssText=`left:${x}px;top:${y}px`;
+  const isTr=type==='train';
+  const stLine=item.currentStation
+    ?`<div class="tip-r"><span class="l">En gare</span><span class="v o">${item.currentStation}</span></div>`
+    :item.nextStation
+    ?`<div class="tip-r"><span class="l">Prochain</span><span class="v">${item.nextStation}</span></div>`:'';
+  el.innerHTML=`
+    <div class="mk-c"></div>
+    <div class="mk-tip">
+      <div class="tip-nm">${isTr?'🚂':VI[item.type]||'🚗'} ${item.name}</div>
+      <div class="tip-r"><span class="l">Statut</span><span class="v ${sc==='moving'?'g':sc==='docked'?'o':''}">${SL[item.status]||item.status}</span></div>
+      <div class="tip-r"><span class="l">Vitesse</span><span class="v">${item.speed>0?Math.round(item.speed)+' km/h':'Arrêt'}</span></div>
+      ${isTr?`<div class="tip-r"><span class="l">Wagons</span><span class="v">${item.cars||'—'}</span></div>`:''}
+      ${stLine}
+    </div>`;
+}
+
+window.sel=function(id){
+  selected=selected===id?null:id;
+  renderSB();
+  Object.entries(markers).forEach(([mid,el])=>el.classList.toggle('sel',mid===selected));
+};
+
+function renderSB(){
+  const {trains,vehicles}=window.__state||{trains:[],vehicles:[]};
+  document.getElementById('cnt-t').textContent=trains.length;
+  document.getElementById('cnt-v').textContent=vehicles.length;
+  function cards(list,type){
+    if(!list.length) return'<div class="empty">Aucun détecté</div>';
+    return list.map(v=>`
+      <div class="vc${selected===v.id?' sel':''}" data-id="${v.id}" onclick="sel('${v.id}')">
+        <div class="vc-top">
+          <span>${type==='train'?'🚂':VI[v.type]||'🚗'}</span>
+          <span class="vc-nm">${v.name}</span>
+          <span class="bdg ${SC[v.status]||'idle'}">${SL[v.status]||v.status}</span>
+        </div>
+        <div class="vc-meta">
+          <span>Vitesse <b>${v.speed>0?Math.round(v.speed)+' km/h':'Arrêt'}</b></span>
+          ${type==='train'?`<span>Wagons <b>${v.cars||'—'}</b></span>`:''}
+          ${v.nextStation||v.currentStation?`<span>→ <b>${v.currentStation||v.nextStation}</b></span>`:''}
+        </div>
+      </div>`).join('');
+  }
+  document.getElementById('tlist').innerHTML=cards(trains,'train');
+  document.getElementById('vlist').innerHTML=cards(vehicles,'veh');
+  const mv=[...trains,...vehicles].filter(v=>v.status==='moving').length;
+  document.getElementById('st-mv').textContent=mv;
+  document.getElementById('st-pl').textContent=window.__state?.serverInfo?.numPlayers||0;
+  document.getElementById('st-tr').textContent=window.__state?.serverInfo?.techTier||'—';
+  document.getElementById('st-to').textContent=trains.length+vehicles.length;
+}
+
+// ══ UPDATE ════════════════════════════════════
+async function update(){
+  const d=await fetchData();
+  window.__state=d;
+  document.getElementById('hdot').classList.toggle('on',!!d.ok);
+  document.getElementById('hsrv').textContent=d.serverInfo?.name||WORKER_URL;
+  document.getElementById('htime').textContent='MàJ '+new Date().toLocaleTimeString('fr-FR');
+  document.getElementById('dbar').classList.toggle('on',!d.ok||!!d.isDemo);
+  const ids=new Set([...d.trains.map(t=>t.id),...d.vehicles.map(v=>v.id)]);
+  Object.keys(markers).forEach(id=>{if(!ids.has(id)){markers[id].remove();delete markers[id];}});
+  d.trains.forEach(t=>upsert(t,'train'));
+  d.vehicles.forEach(v=>upsert(v,'veh'));
+  renderSB();
+  document.getElementById('load').classList.add('off');
+}
+
+// ══ CONNEXION ════════════════════════════════
+function connect(url,tok){
+  WORKER_URL=url; TOKEN=tok;
+  LS.save(url,tok);
+  document.getElementById('cfg').style.display='none';
+  document.getElementById('app').classList.add('on');
+  update();
+  setInterval(update,4000);
+}
+
+document.getElementById('cfg-btn').addEventListener('click',()=>{
+  const url=document.getElementById('ci-url').value.trim();
+  const tok=document.getElementById('ci-tok').value.trim();
+  const err=document.getElementById('cfg-err');
+  if(!url){err.textContent="Entre l'URL de ton Worker.";err.style.display='block';return;}
+  if(!tok){err.textContent="Entre ton token.";err.style.display='block';return;}
+  err.style.display='none';
+  connect(url,tok);
+});
+['ci-url','ci-tok'].forEach(id=>document.getElementById(id).addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('cfg-btn').click()}));
+document.getElementById('hcfg').addEventListener('click',()=>document.getElementById('cfg').style.display='flex');
+window.addEventListener('resize',()=>{Object.keys(markers).forEach(id=>markers[id].remove());markers={};if(WORKER_URL)update();});
+
+// Auto-login
+(function(){
+  const s=LS.load();
+  if(s?.u&&s?.t){
+    document.getElementById('ci-url').value=s.u;
+    document.getElementById('ci-tok').value=s.t;
+    connect(s.u,s.t);
+  }
+})();
+</script>
+</body>
+</html>
